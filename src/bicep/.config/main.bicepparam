@@ -13,11 +13,7 @@ param keyVault_Name = readEnvironmentVariable('KEY_VAULT_NAME')
 
 param secrets = [
   { name: 'azureDevOpsOrganizationId', value: readEnvironmentVariable('AZDO_ORG_ID') }
-  { name: 'azureDevOpsArtifactOrganizationName', value: readEnvironmentVariable('AZDO_ARTIFACT_ORG_NAME') }
-  { name: 'azureDevOpsArtifactProjectName', value: readEnvironmentVariable('AZDO_ARTIFACT_PROJECT_NAME') }
-  { name: 'azureDevOpsArtifactProjectNameFeedName', value: readEnvironmentVariable('AZDO_ARTIFACT_PROJECT_FEED_NAME') }
-  { name: 'azureDevOpsArtifactPatToken', value: readEnvironmentVariable('AZDO_ARTIFACT_PAT_TOKEN') }
-  { name: 'azureDevOpsArtifactPatUser', value: readEnvironmentVariable('AZDO_ARTIFACT_PAT_USER') }
+
   { name: 'targetAzureDevOpsOrganizationID', value: readEnvironmentVariable('AZDO_TARGET_ORG_ID') }
   { name: 'targetAzureDevOpsOrganizationName', value: readEnvironmentVariable('AZDO_TARGET_ORG_NAME') }
   { name: 'psrule-rules-azuredevops-apikey', value: readEnvironmentVariable('PSRULE_AZDO_APIKEY') }

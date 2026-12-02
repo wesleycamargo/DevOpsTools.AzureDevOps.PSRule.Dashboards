@@ -13,11 +13,7 @@ param location string = resourceGroup().location
 param secrets array = [
   { name: 'azureDevOpsOrganizationId', value: '' }
   { name: 'azureDevOpsOrganizationName', value: '' }
-  { name: 'azureDevOpsArtifactOrganizationName', value: '' }
-  { name: 'azureDevOpsArtifactProjectName', value: '' }
-  { name: 'azureDevOpsArtifactProjectNameFeedName', value: '' }
-  { name: 'azureDevOpsArtifactPatToken', value: '' }
-  { name: 'azureDevOpsArtifactPatUser', value: '' }
+
   { name: 'targetAzureDevOpsOrganizationID', value: '' }
   { name: 'targetAzureDevOpsOrganizationName', value: '' }
   { name: 'psruleRulesAzureDevopsApikey', value: '' }
