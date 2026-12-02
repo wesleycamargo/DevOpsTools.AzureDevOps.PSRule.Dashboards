@@ -1,158 +1,51 @@
+#Requires -Version 7.2
+[CmdletBinding(DefaultParameterSetName = 'Interactive')]
+param(
+    [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9-]*$')]
+    [string]$TargetAzureDevOpsOrganizationName,
 
-<#
-.SYNOPSIS
-    Exports Azure DevOps data to a specified output path.
+    [string]$TargetAzureDevOpsOrganizationID,
 
-.DESCRIPTION
-    This function imports necessary modules, prepares variables, generates a bearer token for Azure DevOps API,
-    connects to Azure DevOps, and exports organization rule data to a specified output path.
+    [Parameter(Mandatory)][ValidateNotNullOrEmpty()]
+    [string]$ReportOutputPath,
 
-.PARAMETER TargetAzureDevOpsOrganizationName
-    The name of the target Azure DevOps organization.
+    [Parameter(Mandatory, ParameterSetName = 'Interactive')]
+    [switch]$Interactive,
 
-.PARAMETER TargetAzureDevOpsOrganizationID
-    The ID of the target Azure DevOps organization.
-
-.PARAMETER LogAnalyticsWorkspaceId
-    The ID of the Log Analytics workspace.
-
-.PARAMETER LogAnalyticsSharedKey
-    The shared key for the Log Analytics workspace.
-
-.PARAMETER TenantId
-    The tenant ID for Azure authentication.
-
-.PARAMETER ClientId
-    The client ID for Azure authentication.
-
-.PARAMETER ClientSecret
-    The client secret for Azure authentication.
-
-.PARAMETER ReportOutputPath
-    The path where the exported data will be saved.
-
-.EXAMPLE
-    $exportParams = @{
-        TargetAzureDevOpsOrganizationName = "MyOrg"
-        TargetAzureDevOpsOrganizationID   = "12345"
-        LogAnalyticsWorkspaceId           = "workspaceId"
-        LogAnalyticsSharedKey             = "sharedKey"
-        TenantId                          = "tenantId"
-        ClientId                          = "clientId"
-        ClientSecret                      = "clientSecret"
-        ReportOutputPath                  = "C:\path\to\output"
-    }
-
-    Export-AzDevOpsData @exportParams
-#>
-
-[CmdletBinding()]
-param (
-    [Parameter(Mandatory)]
-    [ValidateNotNullOrEmpty()]
-    [System.String]$TargetAzureDevOpsOrganizationName,
-
-    [Parameter(Mandatory)]
-    [ValidateNotNullOrEmpty()]
-    [System.String]$TargetAzureDevOpsOrganizationID,
-
-    # [Parameter(Mandatory)]
-    # [ValidateNotNullOrEmpty()]
-    [System.String]$TenantId = $env:tenantId,
-
-    # [Parameter(Mandatory)]
-    # [ValidateNotNullOrEmpty()]
-    [System.String]$ClientId = $env:servicePrincipalId,
-
-    # [Parameter(Mandatory)]
-    # [ValidateNotNullOrEmpty()]
-    [System.String]$ClientSecret = $env:servicePrincipalKey,
-
-    [Parameter(Mandatory)]
-    [ValidateNotNullOrEmpty()]
-    [System.String]$ReportOutputPath
+    [Parameter(Mandatory, ParameterSetName = 'Bearer')][ValidateNotNullOrEmpty()]
+    [string]$AccessToken
 )
 
-begin {
-    Write-Host "##[group]Importing PowerShell Modules"
-
-    try {
-        Import-Module -Name PSRule -Force -ErrorAction Stop
-        Write-Host "PSGallery modules imported."
+$ErrorActionPreference = 'Stop'
+$connect = @{ Organization = $TargetAzureDevOpsOrganizationName }
+if ($TargetAzureDevOpsOrganizationID) { $connect.OrganizationId = $TargetAzureDevOpsOrganizationID }
+if ($PSCmdlet.ParameterSetName -eq 'Interactive') {
+    if (-not $Interactive) { throw 'Use -Interactive for Azure PowerShell authentication.' }
+    if (-not (Get-Module -ListAvailable -Name Az.Accounts)) {
+        throw 'Azure PowerShell requires Az.Accounts. Run the PSRule Local (Setup) launch profile first.'
     }
-    catch {
-        throw $_
-    }
-
-    Write-Host "##[endgroup]"
-
-    Write-Host "##[group]Prepare variables"
-
-    # Azure DevOps API Scope ID - It never changes
-    $scopeId = "499b84ac-1321-427f-aa17-267ca6975798"
-
-    Write-Host "##[endgroup]"
-
-    Write-Host "##[group]Import rules module [DevOpsTools.AzureDevOps.PSRule]"
-
-    try {
-        Import-Module -Name DevOpsTools.AzureDevOps.PSRule -ErrorAction Stop
-    }
-    catch {
-        throw $_
-    }
-
-    Write-Host "##[endgroup]"
+    $connect.Interactive = $true
+    $connect.AuthProvider = 'AzurePowerShell'
+    $connect.TokenType = 'ReadOnly'
+} else {
+    $connect.AccessToken = $AccessToken
 }
 
-process {
-    Write-Host "##[group]Exporting Azure DevOps Data"
-
-    Write-Host "Generates a new bearer token for Azure DevOps API"
-
-    $params = @{
-        Uri    = "https://login.microsoftonline.com/$TenantId/oauth2/v2.0/token"
-        Method = 'Post'
-        Body   = @{
-            client_id     = $ClientId
-            client_secret = $ClientSecret
-            scope         = "$scopeId/.default"
-            grant_type    = 'client_credentials'
-        }
-    }
-
-    $tokenResponse = Invoke-RestMethod @params
-    $bearerToken = $tokenResponse.access_token
-
-    Write-Host "Connecting to Azure DevOps"
-
-    $connectAzDevOpsParams = @{
-        Organization   = $TargetAzureDevOpsOrganizationName
-        OrganizationId = $TargetAzureDevOpsOrganizationID
-        AccessToken    = $bearerToken
-    }
-
-    Connect-AzDevOps @connectAzDevOpsParams
-
-    Write-Host "Creating output directory"
-
-    New-Item -ItemType Directory -Path $ReportOutputPath -Force
-
-    Write-Host "Exporting Azure DevOps Data"
-
-    $exportOrgRuleParams = @{
-        Organization   = $TargetAzureDevOpsOrganizationName
-        OrganizationId = $TargetAzureDevOpsOrganizationID
-        OutputPath     = $ReportOutputPath
-    }
-
-    Export-AzDevOpsOrganizationRuleData @exportOrgRuleParams
-
-    Write-Host "##[endgroup]"
+Import-Module -Name DevOpsTools.AzureDevOps.PSRule -RequiredVersion 0.4.0 -ErrorAction Stop
+$targetPath = Join-Path $ReportOutputPath 'targets'
+$statusPath = Join-Path $ReportOutputPath 'collection-status.json'
+$export = @{
+    Organization           = $TargetAzureDevOpsOrganizationName
+    OutputPath             = $targetPath
+    CompletenessReportPath = $statusPath
 }
+if ($TargetAzureDevOpsOrganizationID) { $export.OrganizationId = $TargetAzureDevOpsOrganizationID }
 
-end {
-    Write-Verbose 'Data export complete.'
+DevOpsTools.AzureDevOps.PSRule\Connect-AzDevOps @connect
+try {
+    DevOpsTools.AzureDevOps.PSRule\Export-AzDevOpsOrganizationRuleData @export
+} finally {
+    DevOpsTools.AzureDevOps.PSRule\Disconnect-AzDevOps
 }
-
-
+$status = Get-Content -LiteralPath $statusPath -Raw | ConvertFrom-Json
+Write-Host "Collection status: $($status.Status) ($statusPath)"

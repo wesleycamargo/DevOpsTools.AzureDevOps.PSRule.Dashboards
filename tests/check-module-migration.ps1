@@ -13,20 +13,27 @@ $escaped = [regex]::Escape($module)
 $legacy = [regex]::Escape('PSRule.Rules.AzureDevOps')
 $pipeline = Read-RepoFile 'azure-pipelines/azure-pipelines.yml'
 if ($Phase -in 'Runtime', 'All') {
-   Expect ($pipeline -match "(?m)^\s*Install-Module -Name $escaped -RequiredVersion 0\.4\.0 -Repository PSGallery -Scope CurrentUser -Force -ErrorAction Stop\s*$") 'Expected pinned PSGallery rules-module install'
+   foreach ($installer in 'Install-PSRuleDependencies.ps1', 'Install-PSRuleModules.ps1') {
+       $anchored = [regex]::Escape("& '`$(Build.SourcesDirectory)/tools/$installer' -Scope CurrentUser")
+       Expect ($pipeline -match $anchored) "Pipeline must reuse $installer"
+   }
+   $moduleInstaller = Read-RepoFile 'tools/Install-PSRuleModules.ps1'
+   Expect ($moduleInstaller -match "\`$name = '$escaped'" -and $moduleInstaller -match "\`$version = '0\.4\.0'") 'Expected pinned PSGallery rules-module install'
    Expect ($pipeline -notmatch 'Initialize-ArtifactFeed|azureDevOpsArtifact|Get-InstalledPSResource|SecretStore|SecretManagement') 'Pipeline still relies on private-feed setup'
    $export = Read-RepoFile 'src/scripts/Export-AzureDevOpsData.ps1'
-   Expect ($export -match "Import-Module -Name $escaped -ErrorAction Stop") 'Exporter does not import the replacement'
    $analysis = Read-RepoFile 'src/scripts/Invoke-AzDevOpsPSRuleAnalysis.ps1'
-   Expect ($analysis -match "(?m)^\s*Module\s*= '$escaped'\s*$") 'Assert-PSRule does not select the replacement'
-   Expect ($analysis -match "(?m)^\s*Module\s*= @\('$escaped', 'PSRule\.Monitor'\)\s*$") 'Invoke-PSRule does not select the replacement and monitoring module'
-   Expect ($analysis -match '\$targetsPath = Join-Path -Path \$ReportOutputPath -ChildPath ''targets''') 'Analysis must scope discovery to targets/'
-   Expect ($analysis -match '(?m)^\s*LiteralPath\s*= \$targetsPath\s*$') 'Target discovery must use the targets directory'
-   Expect (([regex]::Matches($analysis, '(?m)^\s*InputPath\s*= \$validJsonFiles\s*$')).Count -eq 2) 'Both PSRule calls must receive exact validated paths'
-   Expect ($analysis -notmatch '\$jsonFilesGlob') 'A wildcard can reintroduce rejected JSON'
-   foreach ($path in @('src/scripts/Export-AzureDevOpsData.ps1', 'src/scripts/Invoke-AzDevOpsPSRuleAnalysis.ps1')) {
+   $pipelineAuth = Read-RepoFile 'src/scripts/Export-AzureDevOpsPipelineData.ps1'
+   $publisher = Read-RepoFile 'src/scripts/Publish-AzDevOpsPSRuleAnalysis.ps1'
+   $local = Read-RepoFile 'src/scripts/Invoke-LocalAzDevOpsPSRule.ps1'
+   Expect ($export -match "Import-Module -Name $escaped -RequiredVersion 0\.4\.0" -and $export -match 'OutputPath\s*= \$targetPath') 'Shared exporter must use the pinned replacement and write to targets/'
+   Expect ($pipelineAuth -match 'Export-AzureDevOpsData\.ps1" @PSBoundParameters -AccessToken') 'Pipeline authentication must delegate to the shared exporter'
+   Expect ($local -match 'Export-AzureDevOpsData\.ps1' -and $local -match 'Invoke-AzDevOpsPSRuleAnalysis\.ps1') 'Local launcher must use the shared export and analysis scripts'
+   Expect ($analysis -match "Invoke-PSRule -Module $escaped" -and $analysis -notmatch 'PSRule\.Monitor|Send-PSRuleMonitorRecord') 'Only the publishing adapter may use monitoring'
+   Expect ($analysis -match '-InputPath \$inputPaths' -and $analysis -match '\$targetsPath = Join-Path \$ReportOutputPath ''targets''') 'Analysis must pass explicit paths scoped to targets/'
+   Expect ($publisher -match 'Invoke-AzDevOpsPSRuleAnalysis\.ps1" -ReportOutputPath \$ReportOutputPath -PassThru' -and $publisher -match 'Send-PSRuleMonitorRecord') 'Publishing must use native records from the shared analyzer'
+   foreach ($path in @('Export-AzureDevOpsData.ps1', 'Export-AzureDevOpsPipelineData.ps1', 'Invoke-AzDevOpsPSRuleAnalysis.ps1', 'Invoke-LocalAzDevOpsPSRule.ps1', 'Publish-AzDevOpsPSRuleAnalysis.ps1')) {
        $tokens = $errors = $null
-       $null = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root $path), [ref]$tokens, [ref]$errors)
+       $null = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root "src/scripts/$path"), [ref]$tokens, [ref]$errors)
        Expect (-not $errors) "$path has PowerShell parse errors: $errors"
    }
    Expect ("$pipeline`n$export`n$analysis" -notmatch $legacy) 'A runtime file still names the former module'

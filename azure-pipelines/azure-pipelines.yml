@@ -3,8 +3,6 @@ name: PSRule.Dashboards.AzureDevOps
 variables:
   # Set to your variable group containing variables
   - group: devops-assessment-vg001
-  - name: reportOutputPath
-    value: "$(Build.ArtifactStagingDirectory)/export"
 
 trigger: none
 
@@ -40,9 +38,9 @@ stages:
               targetType: inline
               pwsh: true
               script: |
-                Install-Module -Name PSRule -RequiredVersion 2.9.0 -Repository PSGallery -Scope CurrentUser -Force -ErrorAction Stop
+                & '$(Build.SourcesDirectory)/tools/Install-PSRuleDependencies.ps1' -Scope CurrentUser
+                & '$(Build.SourcesDirectory)/tools/Install-PSRuleModules.ps1' -Scope CurrentUser
                 Install-Module -Name PSRule.Monitor -Repository PSGallery -Scope CurrentUser -Force -ErrorAction Stop
-                Install-Module -Name DevOpsTools.AzureDevOps.PSRule -RequiredVersion 0.4.0 -Repository PSGallery -Scope CurrentUser -Force -ErrorAction Stop
 
           - task: AzureCLI@2
             displayName: "Export Azure DevOps Data"
@@ -50,7 +48,7 @@ stages:
               azureSubscription: $(serviceConnectionName)
               scriptType: "pscore"
               scriptLocation: "scriptPath"
-              scriptPath: $(Pipeline.Workspace)/s/src/scripts/Export-AzureDevOpsData.ps1
+              scriptPath: $(Pipeline.Workspace)/s/src/scripts/Export-AzureDevOpsPipelineData.ps1
               powerShellErrorActionPreference: "stop"
               addSpnToEnvironment: true
               visibleAzLogin: true
@@ -60,14 +58,15 @@ stages:
                 -ReportOutputPath '$(Build.ArtifactStagingDirectory)/export'
 
           - task: PowerShell@2
-            displayName: "Run PSRule Analysis"
+            displayName: "Analyze PSRule data and publish to Log Analytics"
             inputs:
-              filePath: $(Pipeline.Workspace)/s/src/scripts/Invoke-AzDevOpsPSRuleAnalysis.ps1
+              filePath: $(Pipeline.Workspace)/s/src/scripts/Publish-AzDevOpsPSRuleAnalysis.ps1
               pwsh: true
               arguments: >
-                -LogAnalyticsWorkspaceId '$(logAnalyticsWorkspaceId)'
-                -LogAnalyticsSharedKey '$(logAnalyticsSharedKey)'
                 -ReportOutputPath '$(Build.ArtifactStagingDirectory)/export'
+            env:
+              PSRULE_LOG_ANALYTICS_WORKSPACE_ID: $(logAnalyticsWorkspaceId)
+              PSRULE_LOG_ANALYTICS_SHARED_KEY: $(logAnalyticsSharedKey)
 
           - task: PublishPipelineArtifact@1
             displayName: "Publish PSRule Results - Raw Data"
