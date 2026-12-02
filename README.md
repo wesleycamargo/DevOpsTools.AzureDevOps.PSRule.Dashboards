@@ -1,10 +1,10 @@
-# PSRule.Rules.AzureDevOps Azure Monitor Workbooks
+# DevOpsTools.AzureDevOps.PSRule Azure Monitor Workbooks
 
 ## Overview
 
 This repository contains an Azure Monitor Workbooks deployment
 written in [Bicep](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/)
-for analyzing [PSRule.Rules.AzureDevOps](https://github.com/cloudyspells/PSRule.Rules.AzureDevOps)
+for analyzing [DevOpsTools.AzureDevOps.PSRule](https://www.powershellgallery.com/packages/DevOpsTools.AzureDevOps.PSRule/0.4.0)
 results captured to an Azure Log Analytics workspace. Azure Pipelines and GitHub Actions
 yaml templates are included to setup a daily analysis of Azure DevOps Organizations with
 PSRule. The analysis will loop through all projects in the organization and capture
@@ -58,6 +58,8 @@ to run the analysis with PSRule from an Azure Pipeline.
 The following steps will guide you through setting up a daily analysis of Azure DevOps projects
 with PSRule using Azure Pipelines.
 
+The pipeline installs `DevOpsTools.AzureDevOps.PSRule` 0.4.0 from PowerShell Gallery; no Azure Artifacts feed or feed PAT is required. The Azure DevOps service connection and Log Analytics credentials are still required. The `AzureDevOpsRawData` artifact contains rule inputs under `targets/` and collection status in `collection-status.json`.
+
 #### Create a repository in Azure DevOps
 
 Create a new repository in Azure DevOps to store the pipeline definition. To create a new
@@ -65,7 +67,7 @@ repository, follow the steps in [Create a repo](https://docs.microsoft.com/en-us
 After creating the repository, clone it to your local machine and add the following files
 to the root of the repository:
 
-- `azure-pipelines/psrule-azdo-loganalytics.yaml`
+- `azure-pipelines/azure-pipelines.yml`
 
 #### Add the Key Vault as a Variable Group in Azure DevOps
 
@@ -80,7 +82,7 @@ in the previous step. Name the variable group `azdo-psrule-run` and select `Allo
 Create a new pipeline in Azure DevOps to run the PSRule analysis. To create a new pipeline,
 follow the steps in [Create your first pipeline](https://docs.microsoft.com/en-us/azure/devops/pipelines/create-first-pipeline?view=azure-devops&tabs=java%2Cyaml%2Cbrowser%2Ctfs-2018-2).
 When prompted to select a template, select `Existing Azure Pipelines YAML file` and
-select the `azure-pipelines/psrule-azdo-loganalytics.yaml` file from the repository.
+select the `azure-pipelines/azure-pipelines.yml` file from the repository.
 
 #### Run the pipeline
 
@@ -101,4 +103,4 @@ hour intervals.
 
 - [PSRule](https://microsoft.github.io/PSRule) by [@BernieWhite](https://github.com/BernieWhite)
 - [PSRule.Monitor](https://github.com/microsoft/PSRule.Monitor) by [@BernieWhite](https://github.com/BernieWhite)
-- [PSRule.Rules.AzureDevOps](https://github.com/cloudyspells/PSRule.Rules.AzureDevOps) by [Roderick Bant](https://github.com/webtonize)
+- [DevOpsTools.AzureDevOps.PSRule](https://github.com/wesleycamargo/DevOpsTools.AzureDevOps.PSRule) by Wesley Camargo, based on the original work by [Roderick Bant](https://github.com/webtonize).
