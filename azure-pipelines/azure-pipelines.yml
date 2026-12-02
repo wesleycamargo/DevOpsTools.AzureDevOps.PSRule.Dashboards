@@ -28,59 +28,21 @@ stages:
     displayName: Run
     jobs:
       - job: Run
-        displayName: Run PSRule.Rules.AzureDevOps
+        displayName: Run DevOpsTools.AzureDevOps.PSRule
 
         steps:
           - checkout: self
             persistCredentials: true
 
           - task: PowerShell@2
-            displayName: "Install PSGallery Powershell Modules"
+            displayName: "Install PowerShell modules from PSGallery"
             inputs:
               targetType: inline
               pwsh: true
               script: |
-                Write-Host "##[group]Installing PSGallery Powershell Modules"
-
-                $installedModule = Get-InstalledModule -Name PSRule.Rules.AzureDevOps -ErrorAction SilentlyContinue
-
-                if ($installedModule) {
-                    Uninstall-Module -Name PSRule.Rules.AzureDevOps -AllVersions
-                }
-
-                $installedPSResource = Get-InstalledPSResource -Name PSRule.Rules.AzureDevOps -ErrorAction SilentlyContinue
-
-                if ($installedPSResource) {
-                    Uninstall-PSResource -Name PSRule.Rules.AzureDevOps
-                }
-
-                Install-Module PSRule -Scope CurrentUser -Repository PSGallery -Force -RequiredVersion 2.9.0
-                Install-Module -Name Microsoft.PowerShell.PSResourceGet -Repository PSGallery -Force
-                Install-Module -Name PSRule.Monitor -Repository PSGallery -Force
-                Install-Module -Name Microsoft.PowerShell.SecretStore -Repository PSGallery -Force
-                Install-Module -Name Microsoft.PowerShell.SecretManagement -Repository PSGallery -Force
-
-                Write-Host "PSGallery modules installed"
-
-                Write-Host "##[endgroup]"
-
-          - task: PowerShell@2
-            displayName: "Install PSGallery Powershell Modules Inline"
-            inputs:
-              # Inline call to the script is being used as is is not possible to escape the '@' in PatUser variable via script
-              targetType: inline
-              pwsh: true
-              script: |
-                $ArtifactFeed = @{
-                  OrganizationName = '$(azureDevOpsArtifactOrganizationName)'
-                  ProjectName = '$(azureDevOpsArtifactProjectName)'
-                  FeedName = '$(azureDevOpsArtifactProjectNameFeedName)'
-                  PatUser = '$(azureDevOpsArtifactPatUser)'
-                  PatToken = '$(azureDevOpsArtifactPatToken)'
-                  CustomModules = @('PSRule.Rules.AzureDevOps')
-                }
-
-                . "$(Pipeline.Workspace)/s/src/scripts/Initialize-ArtifactFeed.ps1" @ArtifactFeed
+                Install-Module -Name PSRule -RequiredVersion 2.9.0 -Repository PSGallery -Scope CurrentUser -Force -ErrorAction Stop
+                Install-Module -Name PSRule.Monitor -Repository PSGallery -Scope CurrentUser -Force -ErrorAction Stop
+                Install-Module -Name DevOpsTools.AzureDevOps.PSRule -RequiredVersion 0.4.0 -Repository PSGallery -Scope CurrentUser -Force -ErrorAction Stop
 
           - task: AzureCLI@2
             displayName: "Export Azure DevOps Data"

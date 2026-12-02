@@ -93,10 +93,10 @@ begin {
 
     Write-Host "##[endgroup]"
 
-    Write-Host "##[group]Import custom module [PSRule.Rules.AzureDevOps]"
+    Write-Host "##[group]Import rules module [DevOpsTools.AzureDevOps.PSRule]"
 
     try {
-        Import-Module -Name PSRule.Rules.AzureDevOps -ErrorAction Stop
+        Import-Module -Name DevOpsTools.AzureDevOps.PSRule -ErrorAction Stop
     }
     catch {
         throw $_

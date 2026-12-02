@@ -80,21 +80,20 @@ Process {
     Write-Verbose "Enforcing TLS 1.2 for secure connections."
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-    # Get all directories with JSON files
-    Write-Host "Scanning for JSON files in: $ReportOutputPath"
-    Write-Host "##[debug]Using path: $ReportOutputPath"
-
-    if (-not (Test-Path -Path $ReportOutputPath)) {
-        throw "Report output path does not exist: $ReportOutputPath"
+    # The export root also contains collection metadata, which is not rule input.
+    $targetsPath = Join-Path -Path $ReportOutputPath -ChildPath 'targets'
+    if (-not (Test-Path -LiteralPath $targetsPath -PathType Container)) {
+        throw "PSRule target directory does not exist: $targetsPath"
     }
 
+    Write-Host "Scanning for JSON files in: $targetsPath"
     $getChildItemParams = @{
-        Path    = $ReportOutputPath
-        Filter  = '*.json'
-        File    = $true
-        Recurse = $true
+        LiteralPath = $targetsPath
+        Filter      = '*.json'
+        File        = $true
+        Recurse     = $true
     }
-    $jsonFiles = Get-ChildItem @getChildItemParams
+    $jsonFiles = @(Get-ChildItem @getChildItemParams)
 
     if ($jsonFiles.Count -eq 0) {
         Write-Output "##vso[task.logissue type=warning]No JSON files found in: $ReportOutputPath"
@@ -108,7 +107,7 @@ Process {
     foreach ($jsonFile in $jsonFiles) {
         try {
             $getContentParams = @{
-                Path        = $jsonFile.FullName
+                LiteralPath = $jsonFile.FullName
                 Raw         = $true
                 ErrorAction = 'Stop'
             }
@@ -135,16 +134,11 @@ Process {
     }    Write-Host "Validated $($validJsonFiles.Count) JSON file(s) for PSRule analysis."
     Write-Output "##vso[task.setprogress value=40;]Validated $($validJsonFiles.Count) JSON files"
 
-    # Create input path array for PSRule
-    $jsonFilesGlob = $validJsonFiles | ForEach-Object {
-        Split-Path -Path $_ -Parent | Join-Path -ChildPath "*.json"
-    } | Select-Object -Unique
-
     # Run PSRule assertions silently (no output)
     try {
         $assertParams = @{
-            Module      = 'PSRule.Rules.AzureDevOps'
-            InputPath   = $jsonFilesGlob
+            Module      = 'DevOpsTools.AzureDevOps.PSRule'
+            InputPath   = $validJsonFiles
             ErrorAction = 'SilentlyContinue'
         }
         Assert-PSRule @assertParams
@@ -158,8 +152,8 @@ Process {
     # Run PSRule evaluation with error handling
     try {
         $invokeParams = @{
-            Module        = @('PSRule.Rules.AzureDevOps', 'PSRule.Monitor')
-            InputPath     = $jsonFilesGlob
+            Module        = @('DevOpsTools.AzureDevOps.PSRule', 'PSRule.Monitor')
+            InputPath     = $validJsonFiles
             Format        = 'Detect'
             Culture       = 'en'
             ErrorAction   = 'Continue'
