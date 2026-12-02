@@ -1,0 +1,5 @@
+# Keep the root build context narrow, including when Dev Containers generates a Dockerfile for Features.
+**
+!tools/
+!tools/Install-PSRuleDependencies.ps1
+!tools/Install-PSRuleModules.ps1

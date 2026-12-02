@@ -1,0 +1,48 @@
+services:
+  devcontainer:
+    build:
+      context: ..
+      dockerfile: .devcontainer/Dockerfile
+    init: true
+    # Reuse Docker's built-in bridge so Compose needs no per-project subnet.
+    network_mode: bridge
+    # No `command:` override. The image prepares user data and defaults to
+    # `sleep infinity` as hermes, keeping the development shell available.
+    #
+    # No host port bindings: several devcontainers can start without collisions.
+    # VS Code forwards the Webapp locally.
+    environment:
+      # Keep Hermes state and the mounted workspace writable; credential guards remain.
+      HERMES_WRITE_SAFE_ROOT: "${HERMES_WRITE_SAFE_ROOT:-/home/hermes/.hermes:/workspaces}"
+      # Gateway/Webapp starts by default; dashboard is opt-in.
+      # Set HERMES_AUTOSTART_SERVICES=0 for the development shell only.
+      HERMES_AUTOSTART_SERVICES: "${HERMES_AUTOSTART_SERVICES:-1}"
+      HERMES_AUTOSTART_DASHBOARD: "${HERMES_AUTOSTART_DASHBOARD:-0}"
+      # Optional bootstrap defaults; blank means no requested value.
+      HERMES_MODEL_PROVIDER: "${HERMES_MODEL_PROVIDER:-}"
+      HERMES_DEFAULT_MODEL: "${HERMES_DEFAULT_MODEL:-}"
+      HERMES_MODEL_BASE_URL: "${HERMES_MODEL_BASE_URL:-}"
+      HERMES_TERMINAL_CWD: "${HERMES_TERMINAL_CWD:-}"
+      HERMES_TERMINAL_BACKEND: "${HERMES_TERMINAL_BACKEND:-}"
+      HERMES_TERMINAL_TIMEOUT: "${HERMES_TERMINAL_TIMEOUT:-}"
+      HERMES_WEBAPP_ENABLED: "${HERMES_WEBAPP_ENABLED:-}"
+      HERMES_WEBAPP_HOST: "${HERMES_WEBAPP_HOST:-}"
+      HERMES_WEBAPP_PORT: "${HERMES_WEBAPP_PORT:-}"
+      HERMES_SKILLS_TAPS: "${HERMES_SKILLS_TAPS:-wesleycamargo/skills,mattpocock/skills}"
+      HERMES_SKILLS_INSTALL: "${HERMES_SKILLS_INSTALL-wesleycamargo/skills/sdlc-create-intent,wesleycamargo/skills/sdlc-create-spec,wesleycamargo/skills/sdlc-create-plan,wesleycamargo/skills/sdlc-execute-plan,wesleycamargo/skills/sdlc-validate-implementation,wesleycamargo/skills/write-for-me,mattpocock/skills/skills/engineering/wayfinder,mattpocock/skills/skills/engineering/code-review,mattpocock/skills/skills/engineering/codebase-design,mattpocock/skills/skills/engineering/diagnosing-bugs,mattpocock/skills/skills/engineering/grill-with-docs,mattpocock/skills/skills/engineering/improve-codebase-architecture,mattpocock/skills/skills/engineering/prototype,mattpocock/skills/skills/engineering/research,mattpocock/skills/skills/engineering/wizard,mattpocock/skills/skills/productivity/handoff,mattpocock/skills/skills/productivity/wait-what,mattpocock/skills/skills/productivity/teach}"
+    # Optional dashboard (9119) and Webapp (9120) default to container loopback and
+    # are not published. VS Code forwards both locally; image users can opt
+    # into remote Webapp access separately (see ../README.md).
+    volumes:
+      # Docker creates the named volumes on demand and initializes them from
+      # the image. Settings, history, and credentials stay per project.
+      - claude-data:/home/hermes/.claude
+      - codex-data:/home/hermes/.codex
+      # Persist Hermes configuration, sessions, plugins and dependency state.
+      # Source code and the prepared runtime remain in the image at /opt/hermes.
+      - hermes-data:/home/hermes/.hermes
+
+volumes:
+  claude-data:
+  codex-data:
+  hermes-data:

@@ -99,6 +99,36 @@ The main workbook is named `Azure DevOps Main` and is available in the `Workbook
 of the log analytics workspace. The workbook will show the results of the last run in 24
 hour intervals.
 
+## Local export and analysis (no publishing)
+
+With the local Dev Containers configuration, run **Dev Containers: Rebuild Container** from the VS Code Command Palette. At build time, the Dockerfile runs `tools/Install-PSRuleDependencies.ps1` and `tools/Install-PSRuleModules.ps1` to install PSRule 2.9.0, DevOpsTools.AzureDevOps.PSRule 0.4.0, and Az.Accounts 4.0.2 into the image. No modules are installed at container startup. From the repository root in the reopened container, verify:
+
+```powershell
+pwsh -NoLogo -NoProfile -NonInteractive -File tests/check-local-psrule-image.ps1
+```
+
+A rebuilt devcontainer already has `Az.Accounts` for fresh exports; no extra build argument or manual installation is needed. If you cannot rebuild an existing container, use **PowerShell: PSRule Local (Setup)** to install the same prerequisites for the current user.
+
+Select **PowerShell: PSRule Local (Export + Analyze)** and press **F5**. Enter the Azure DevOps organization name (not the URL) and sign in to Microsoft Entra through Azure PowerShell if prompted. The export directory is created automatically. No PAT or Azure CLI is required. The same workflow can be started from the PowerShell terminal at the repo root:
+
+```powershell
+./src/scripts/Invoke-LocalAzDevOpsPSRule.ps1 -Organization contoso
+```
+
+The export reads Azure DevOps and writes `targets/`, `collection-status.json`, and `rule-results.json` beneath a new directory in `.local/azdo-psrule/`. Check the reported collection status for skipped collectors or missing evidence.
+
+To analyze an existing export without signing in, pass the run root directly (replace the example path with your export):
+
+```powershell
+./src/scripts/Invoke-AzDevOpsPSRuleAnalysis.ps1 -ReportOutputPath './outputs'
+```
+
+Pass the run root containing a non-empty `targets/` subdirectory, not the subdirectory itself. The result remains local; there is no Log Analytics, artifact upload, service connection, or Azure deployment. `.local/` is Git-ignored; do not copy, commit, or share these potentially sensitive exports.
+
+### What local runs and the pipeline share
+
+Both call `Export-AzureDevOpsData.ps1` and `Invoke-AzDevOpsPSRuleAnalysis.ps1`. The export layout and rule evaluation are the same in both environments. Locally, sign-in uses Azure PowerShell and nothing is published. In Azure Pipelines, `Export-AzureDevOpsPipelineData.ps1` obtains the service connection token and `Publish-AzDevOpsPSRuleAnalysis.ps1` publishes the native rule records to Log Analytics. The pipeline also uses the same two PowerShell installer scripts as the devcontainer.
+
 ## References and acknowledgements
 
 - [PSRule](https://microsoft.github.io/PSRule) by [@BernieWhite](https://github.com/BernieWhite)
